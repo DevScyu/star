@@ -67,7 +67,7 @@ func addUserEmail(ctx fiber.Ctx) error {
 		return claimedError
 	}
 
-	userEmail := newUserEmail(settings, user.ID, data.Email, false, time.Now())
+	userEmail := database.NewUserEmail(settings, user.ID, data.Email, false, time.Now())
 
 	err = star.Database.CreateEmail(ctx, userEmail)
 	if errors.Is(err, database.ErrDuplicate) {
@@ -83,19 +83,6 @@ func addUserEmail(ctx fiber.Ctx) error {
 	audit.Log(ctx, audit.EmailAdd, audit.With("email_id", userEmail.ID), audit.Private("email", userEmail.Email))
 
 	return ctx.JSON(transformer.TransformEmail(userEmail))
-}
-
-func newUserEmail(settings *database.Settings, userID string, address string, primary bool, created time.Time) *database.UserEmail {
-	return &database.UserEmail{
-		ID:           database.CreateID(database.EmailKey),
-		UserID:       userID,
-		Email:        address,
-		Verified:     !settings.EmailVerification,
-		SelfAsserted: !settings.EmailVerification,
-		Primary:      primary,
-		Code:         email.CreateCode(settings.EmailCodeLength),
-		CreatedAt:    created,
-	}
 }
 
 func sendVerificationEmail(star *state.StarServer, name string, address string, code string) {

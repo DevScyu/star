@@ -199,7 +199,7 @@ func providerLoginCallback(ctx fiber.Ctx) error {
 		return completeConnection(ctx, star, loginState)
 	}
 
-	user, account, associated, err := authenticateWithProvider(ctx, star, loginState, callbackValue(ctx, "code"))
+	resolution, err := authenticateWithProvider(ctx, star, loginState, callbackValue(ctx, "code"))
 	if err != nil {
 		audit.Log(ctx, audit.LoginFailed, audit.ViaProvider(loginState.Provider), audit.With("reason", "provider_error"))
 
@@ -211,7 +211,10 @@ func providerLoginCallback(ctx fiber.Ctx) error {
 		return redirectToLogin(ctx, star, "error", "Unable to sign you in with this provider, please try again later")
 	}
 
-	if associated {
+	user := resolution.User
+	account := resolution.Account
+
+	if resolution.Created {
 		audit.Log(ctx, audit.UserRegister, audit.By(user), audit.With("provider", loginState.Provider))
 		audit.Log(
 			ctx,
@@ -220,6 +223,10 @@ func providerLoginCallback(ctx fiber.Ctx) error {
 			audit.On(audit.TargetProvider, loginState.Provider, ""),
 			audit.Private("external_id", *account.ExternalID),
 		)
+	}
+
+	if resolution.Email != nil && !resolution.Email.Verified {
+		sendVerificationEmail(star, user.Name, resolution.Email.Email, resolution.Email.Code)
 	}
 
 	token := database.CreateLoginFlowToken()
@@ -243,10 +250,10 @@ func authenticateWithProvider(
 	star *state.StarServer,
 	loginState *types.ProviderLoginState,
 	code string,
-) (*database.User, *database.Account, bool, error) {
+) (*federation.Resolution, error) {
 	provider, identity, err := fetchProviderIdentity(ctx, star, loginState, code)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, err
 	}
 
 	return federation.ResolveAccount(ctx, star, provider, identity)

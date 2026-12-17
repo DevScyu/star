@@ -22,6 +22,7 @@
     import BirthdayStep from "./components/birthday-step.svelte";
     import CaptchaStep from "./components/captcha-step.svelte";
     import CredentialsStep from "./components/credentials-step.svelte";
+    import EmailRequiredStep from "./components/email-required-step.svelte";
     import EmailUnverifiedStep from "./components/email-unverified-step.svelte";
     import MfaStep from "./components/mfa-step.svelte";
     import PasswordChangeStep from "./components/password-change-step.svelte";
@@ -34,7 +35,8 @@
         | { kind: "password-change"; flow: string }
         | { kind: "birthday"; flow: string }
         | { kind: "restore"; flow: string; scheduledFor: string }
-        | { kind: "email-unverified"; flow: string; email: string };
+        | { kind: "email-unverified"; flow: string; email: string }
+        | { kind: "email-required"; flow: string; suggested: string | null };
 
     const intent = getLoginIntent();
     const knownUsername = $user?.username;
@@ -100,6 +102,12 @@
                     title: "Verify your email",
                     description:
                         "You need to verify your email before you can log in",
+                };
+            case "email-required":
+                return {
+                    title: "Add your email",
+                    description:
+                        "Your account needs an email address before you can continue",
                 };
         }
 
@@ -220,6 +228,14 @@
                     kind: "email-unverified",
                     flow: response.flow,
                     email: response.email,
+                };
+                return;
+            case "email_required":
+                error = "";
+                step = {
+                    kind: "email-required",
+                    flow: response.flow,
+                    suggested: response.email,
                 };
                 return;
             default:
@@ -354,6 +370,14 @@
         <EmailUnverifiedStep
             flow={step.flow}
             email={step.email}
+            oncancel={() => restart()}
+        />
+    {:else if step.kind === "email-required"}
+        <EmailRequiredStep
+            flow={step.flow}
+            suggested={step.suggested}
+            onstage={handleStage}
+            onrejected={restart}
             oncancel={() => restart()}
         />
     {/if}

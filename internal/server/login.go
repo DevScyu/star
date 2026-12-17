@@ -31,6 +31,7 @@ func loginRouter(router fiber.Router) {
 	router.Post("/password", middleware.RateLimit(10), loginFlowPassword)
 	router.Post("/birthday", middleware.RateLimit(10), loginFlowBirthday)
 	router.Post("/restore", middleware.RateLimit(10), loginFlowRestore)
+	router.Post("/email", middleware.RateLimit(10), loginFlowEmail)
 	router.Post("/verification/resend", middleware.RateLimit(10), loginFlowResendVerification)
 	router.Post("/passkey/options", middleware.RateLimit(10), passkeyLoginOptions)
 	router.Post("/passkey", middleware.RateLimit(10), loginPasskey)
@@ -387,6 +388,59 @@ func loginFlowRestore(ctx fiber.Ctx) error {
 	return ctx.JSON(stage)
 }
 
+func loginFlowEmail(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
+
+	var request types.LoginFlowEmailRequest
+	if err := ctx.Bind().Body(&request); err != nil {
+		return err
+	}
+
+	loginFlow, err := pendingFlow(ctx, star, request.Flow, database.StageEmailRequired)
+	if err != nil {
+		return err
+	}
+
+	user := star.Database.GetUserByID(ctx, loginFlow.UserID)
+	if user == nil {
+		return login.ErrLoginFlowExpired
+	}
+
+	settings := star.Settings.Load()
+	if err := settings.GetEmailDomainPolicy().Check(request.Email); err != nil {
+		return err
+	}
+
+	claimedError := fiber.NewError(400, "This email is either already in use or was recently added to another account")
+	if star.Database.EmailClaimed(ctx, request.Email) {
+		return claimedError
+	}
+
+	userEmail := database.NewUserEmail(settings, user.ID, request.Email, true, time.Now())
+	completed, err := star.Database.CompleteRequiredEmail(ctx, loginFlow, userEmail)
+
+	if errors.Is(err, database.ErrDuplicate) {
+		return claimedError
+	} else if err != nil {
+		return err
+	} else if !completed {
+		return login.ErrLoginFlowExpired
+	}
+
+	if !userEmail.Verified {
+		sendVerificationEmail(star, user.Name, userEmail.Email, userEmail.Code)
+	}
+
+	audit.Log(ctx, audit.EmailAdd, audit.By(user), audit.With("email_id", userEmail.ID), audit.Private("email", userEmail.Email))
+
+	stage, err := completeUserLogin(ctx, star, loginFlow.UserID, loginFlow.AccountID, "email")
+	if err != nil {
+		return err
+	}
+
+	return ctx.JSON(stage)
+}
+
 func loginFlowResendVerification(ctx fiber.Ctx) error {
 	star := common.GetState(ctx)
 
@@ -573,6 +627,21 @@ func finishLogin(ctx fiber.Ctx, star *state.StarServer, user *database.User, acc
 		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "age_restricted"), audit.With("method", method))
 
 		return nil, ageCheck
+	}
+
+	emails := star.Database.GetEmailsByUserID(ctx, user.ID)
+	if len(emails) == 0 {
+		return login.CreateRequireEmailStage(ctx, star, user, account)
+	}
+
+	if !slices.ContainsFunc(emails, func(userEmail database.UserEmail) bool { return userEmail.Verified }) {
+		slog.Info("login blocked", "reason", "email unverified", "user", user.ID)
+		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "email_unverified"), audit.With("method", method))
+
+		primary := slices.IndexFunc(emails, func(userEmail database.UserEmail) bool { return userEmail.Primary })
+		pending := emails[max(0, primary)]
+
+		return login.CreateRequireEmailVerificationStage(ctx, star, user, account, pending.Email)
 	}
 
 	internal := star.Database.GetInternalAccountByUserID(ctx, user.ID)

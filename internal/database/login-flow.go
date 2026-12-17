@@ -34,6 +34,8 @@ const (
 	StageRestore LoginFlowStage = "restore"
 	// Set when the user has an unverified email, preventing logins
 	StageEmailUnverified LoginFlowStage = "email_unverified"
+	// Set when the user has no email on their account and must add one before continuing
+	StageEmailRequired LoginFlowStage = "email_required"
 )
 
 type LoginFlow struct {
@@ -251,6 +253,33 @@ func (db *Database) CompleteRequiredBirthday(ctx context.Context, loginFlow *Log
 
 	if err != nil || affected == 0 {
 		return false, err
+	}
+
+	return true, tx.Commit()
+}
+
+func (db *Database) CompleteRequiredEmail(ctx context.Context, loginFlow *LoginFlow, email *UserEmail) (bool, error) {
+	tx, err := db.DB().BeginTxx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+
+	defer tx.Rollback()
+
+	if consumed, err := consumeLoginFlow(ctx, tx, loginFlow, StageEmailRequired); err != nil || !consumed {
+		return false, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, loginFlow.UserID); err != nil {
+		return false, err
+	}
+
+	if exists, err := db.userHasEmail(ctx, tx, loginFlow.UserID); err != nil || exists {
+		return false, err
+	}
+
+	if err := db.insertEmail(ctx, tx, email); err != nil {
+		return false, duplicate(err)
 	}
 
 	return true, tx.Commit()

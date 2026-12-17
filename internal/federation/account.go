@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/tubblelive/star/internal/database"
-	"github.com/tubblelive/star/internal/email"
 	"github.com/tubblelive/star/internal/state"
 	"github.com/tubblelive/star/internal/username"
 )
@@ -23,20 +22,26 @@ var (
 	ErrProviderLinked       = fiber.NewError(409, "You already have an account connected with this provider")
 )
 
+type Resolution struct {
+	User    *database.User
+	Account *database.Account
+	Email   *database.UserEmail
+	Created bool
+}
+
 func ResolveAccount(
 	ctx context.Context,
 	star *state.StarServer,
 	provider *database.Provider,
 	identity *Identity,
-) (*database.User, *database.Account, bool, error) {
+) (*Resolution, error) {
 	if !star.Settings.Load().TrackBirthdays {
 		identity.Birthday = nil
 	}
 
 	account := star.Database.GetProviderAccount(ctx, provider.ID, identity.Subject)
 	if account == nil {
-		user, linked, err := createUser(ctx, star, provider, identity)
-		return user, linked, err == nil, err
+		return createUser(ctx, star, provider, identity)
 	}
 
 	account.Name = displayName(identity)
@@ -44,23 +49,23 @@ func ResolveAccount(
 	account.Avatar = identity.Picture
 
 	if err := star.Database.UpdateAccount(ctx, account); err != nil {
-		return nil, nil, false, err
+		return nil, err
 	}
 
 	user := star.Database.GetUserByID(ctx, account.UserID)
 	if user == nil {
-		return nil, nil, false, errors.New("linked provider account has no user")
+		return nil, errors.New("linked provider account has no user")
 	}
 
 	if user.Birthday == nil && identity.Birthday != nil {
 		user.Birthday = identity.Birthday
 
 		if err := star.Database.UpdateUser(ctx, user); err != nil {
-			return nil, nil, false, err
+			return nil, err
 		}
 	}
 
-	return user, account, false, nil
+	return &Resolution{User: user, Account: account}, nil
 }
 
 func LinkAccount(
@@ -96,31 +101,33 @@ func createUser(
 	star *state.StarServer,
 	provider *database.Provider,
 	identity *Identity,
-) (*database.User, *database.Account, error) {
-	if !star.Settings.Load().AllowRegistration {
-		return nil, nil, ErrRegistrationDisabled
+) (*Resolution, error) {
+	settings := star.Settings.Load()
+
+	if !settings.AllowRegistration {
+		return nil, ErrRegistrationDisabled
 	}
 
 	if identity.Birthday != nil {
-		if err := star.Settings.Load().GetAgePolicy().Check(identity.Birthday); err != nil {
-			return nil, nil, err
+		if err := settings.GetAgePolicy().Check(identity.Birthday); err != nil {
+			return nil, err
 		}
 	}
 
 	verified := identity.Email != nil && identity.EmailVerified && provider.TrustEmail
 	if verified {
-		if err := star.Settings.Load().GetEmailDomainPolicy().Check(*identity.Email); err != nil {
-			return nil, nil, err
+		if err := settings.GetEmailDomainPolicy().Check(*identity.Email); err != nil {
+			return nil, err
 		}
 	}
 
 	if verified && len(star.Database.GetUsersByEmail(ctx, *identity.Email, true)) > 0 {
-		return nil, nil, ErrEmailInUse
+		return nil, ErrEmailInUse
 	}
 
 	name, err := availableUsername(ctx, star, identity)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	created := time.Now()
@@ -134,29 +141,46 @@ func createUser(
 		CreatedAt:      created,
 	}
 
-	var primary *database.UserEmail
-	if verified {
-		primary = &database.UserEmail{
-			ID:        database.CreateID(database.EmailKey),
-			UserID:    user.ID,
-			Email:     *identity.Email,
-			Verified:  true,
-			Primary:   true,
-			Code:      email.CreateCode(star.Settings.Load().EmailCodeLength),
-			CreatedAt: created,
-		}
-	}
-
+	primary := providerEmail(ctx, star, user.ID, identity, verified, created)
 	account := newProviderAccount(user.ID, provider, identity, created)
 
 	err = star.Database.CreateUserIdentity(ctx, user, primary, account)
 	if errors.Is(err, database.ErrDuplicate) {
-		return nil, nil, ErrAccountConflict
+		return nil, ErrAccountConflict
 	} else if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	return user, account, nil
+	return &Resolution{User: user, Account: account, Email: primary, Created: true}, nil
+}
+
+func providerEmail(
+	ctx context.Context,
+	star *state.StarServer,
+	userID string,
+	identity *Identity,
+	verified bool,
+	created time.Time,
+) *database.UserEmail {
+	if identity.Email == nil {
+		return nil
+	}
+
+	settings := star.Settings.Load()
+
+	if verified {
+		primary := database.NewUserEmail(settings, userID, *identity.Email, true, created)
+		primary.Verified = true
+		primary.SelfAsserted = false
+
+		return primary
+	}
+
+	if settings.GetEmailDomainPolicy().Check(*identity.Email) != nil || star.Database.EmailClaimed(ctx, *identity.Email) {
+		return nil
+	}
+
+	return database.NewUserEmail(settings, userID, *identity.Email, true, created)
 }
 
 func newProviderAccount(userID string, provider *database.Provider, identity *Identity, created time.Time) *database.Account {

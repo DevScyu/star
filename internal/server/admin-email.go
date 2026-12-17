@@ -104,7 +104,7 @@ func adminAddUserEmail(ctx fiber.Ctx) error {
 	}
 
 	primary := star.Database.GetPrimaryEmail(ctx, user.ID) == nil
-	userEmail := newUserEmail(settings, user.ID, data.Email, primary, time.Now())
+	userEmail := database.NewUserEmail(settings, user.ID, data.Email, primary, time.Now())
 	userEmail.Verified = data.Verified
 	userEmail.SelfAsserted = false
 

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/tubblelive/star/internal/email"
 	"github.com/tubblelive/star/internal/tampering"
 	"github.com/vinovest/sqlx"
 )
@@ -41,6 +42,19 @@ func (e *UserEmail) Trusted() bool {
 	return e.Verified && !e.SelfAsserted
 }
 
+func NewUserEmail(settings *Settings, userID string, address string, primary bool, created time.Time) *UserEmail {
+	return &UserEmail{
+		ID:           CreateID(EmailKey),
+		UserID:       userID,
+		Email:        address,
+		Verified:     !settings.EmailVerification,
+		SelfAsserted: !settings.EmailVerification,
+		Primary:      primary,
+		Code:         email.CreateCode(settings.EmailCodeLength),
+		CreatedAt:    created,
+	}
+}
+
 func (db *Database) GetEmailsByUserID(ctx context.Context, userID string) []UserEmail {
 	emails, err := list[UserEmail](
 		ctx,
@@ -58,6 +72,16 @@ func (db *Database) GetEmailsByUserID(ctx context.Context, userID string) []User
 	}
 
 	return emails
+}
+
+func (db *Database) userHasEmail(ctx context.Context, q sqlx.QueryerContext, userID string) (bool, error) {
+	return one[bool](
+		ctx,
+		db,
+		q,
+		`SELECT EXISTS(SELECT 1 FROM user_emails WHERE user_id = $1)`,
+		userID,
+	)
 }
 
 func (db *Database) GetEmailByID(ctx context.Context, id string) *UserEmail {

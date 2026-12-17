@@ -375,6 +375,15 @@ export const loginRestore = async (flow: string) => {
     .catch(orError);
 };
 
+export const loginEmail = async (flow: string, email: string) => {
+  return credentialed
+    .post(`api/user/login/email`, {
+      json: { flow, email },
+    })
+    .json<LoginResponse>()
+    .catch(orError);
+};
+
 export const loginResendVerification = async (flow: string, email: string) => {
   return api
     .post(`api/user/login/verification/resend`, {
@@ -1964,13 +1973,20 @@ export interface LoginEmailUnverifiedResponse {
   email: string;
 }
 
+export interface LoginEmailRequiredResponse {
+  next: "email_required";
+  flow: string;
+  email: string | null;
+}
+
 export type LoginResponse =
   | LoginSuccessResponse
   | LoginMfaResponse
   | LoginPasswordChangeResponse
   | LoginBirthdayResponse
   | LoginRestoreResponse
-  | LoginEmailUnverifiedResponse;
+  | LoginEmailUnverifiedResponse
+  | LoginEmailRequiredResponse;
 
 export interface MfaFactorsResponse {
   factors: MFAMethod[];

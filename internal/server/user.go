@@ -211,7 +211,7 @@ func newManagedUser(settings *database.Settings, profile *types.UserProfileReque
 		CreatedAt: created,
 	}
 
-	email := newUserEmail(settings, user.ID, profile.Email, true, created)
+	email := database.NewUserEmail(settings, user.ID, profile.Email, true, created)
 	email.Verified = true
 	email.SelfAsserted = false
 
@@ -286,7 +286,7 @@ func registerUser(ctx fiber.Ctx) error {
 		CreatedAt: created,
 	}
 
-	email := newUserEmail(settings, user.ID, request.Email, true, created)
+	email := database.NewUserEmail(settings, user.ID, request.Email, true, created)
 
 	account := &database.Account{
 		ID:          database.CreateID(database.AccountKey),

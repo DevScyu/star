@@ -209,7 +209,7 @@
         </label>
 
         <label
-          class="flex items-start gap-3 rounded-lg border border-background-200 p-3 transition-colors has-checked:border-danger/40 has-checked:bg-danger/5 has-enabled:cursor-pointer has-enabled:hover:bg-hover"
+          class="flex items-start gap-3 rounded-lg border border-background-200 p-3 transition-colors has-checked:border-primary/40 has-checked:bg-hover has-enabled:cursor-pointer has-enabled:hover:bg-hover"
         >
           <Checkbox
             class="mt-0.5"
