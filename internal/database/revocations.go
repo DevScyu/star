@@ -37,6 +37,7 @@ const (
 	RevocationReasonAppAccessChanged       RevocationReason = "application_access_changed"
 	RevocationReasonConnectionRemoved      RevocationReason = "connection_removed"
 	RevocationReasonManual                 RevocationReason = "manual"
+	RevocationReasonFingerprintChanged     RevocationReason = "fingerprint_changed"
 )
 
 const GlobalRevocationSubject = "*"

@@ -17,8 +17,8 @@ func keyRouter(router fiber.Router) {
 	writeKeys := middleware.RequireScope(openid.ScopeAdminKeysWrite)
 
 	router.Get("/", middleware.RequireAuth, readKeys, middleware.RequirePermission(permission.PermissionAdminReadKeys), getSigningKeys)
-	router.Post("/rotate", middleware.RequireAuth, writeKeys, middleware.RequirePermission(permission.PermissionAdminRotateKeys), rotateSigningKeys)
-	router.Delete("/:key", middleware.RequireAuth, writeKeys, middleware.RequirePermission(permission.PermissionAdminDeleteKeys), deleteSigningKey)
+	router.Post("/rotate", middleware.RequireAuth, writeKeys, middleware.RequirePermission(permission.PermissionAdminRotateKeys), middleware.RequireFingerprint, rotateSigningKeys)
+	router.Delete("/:key", middleware.RequireAuth, writeKeys, middleware.RequirePermission(permission.PermissionAdminDeleteKeys), middleware.RequireFingerprint, deleteSigningKey)
 }
 
 func getSigningKeys(ctx fiber.Ctx) error {

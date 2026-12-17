@@ -26,7 +26,7 @@ var ErrInviteInvalid = fiber.NewError(410, "This invite link is invalid or has e
 func inviteRouter(router fiber.Router) {
 	limiter := middleware.RateLimit(10)
 
-	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), createInvite)
+	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), middleware.RequireFingerprint, createInvite)
 	router.Post("/lookup", limiter, lookupInvite)
 	router.Post("/accept", limiter, acceptInvite)
 }

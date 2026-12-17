@@ -14,6 +14,7 @@ import (
 const AuditLogKey = "aud"
 
 type AuditLog struct {
+	Fingerprint
 	ID          string      `json:"id"`
 	Action      string      `json:"action"`
 	ActorID     *string     `json:"actor_id" db:"actor_id"`
@@ -66,8 +67,9 @@ func (db *Database) CreateAuditLog(ctx context.Context, log *AuditLog) error {
 		`
 		INSERT INTO audit_logs (
 			id, action, actor_id, actor_name, target_type, target_id, target_name,
-			application_id, provider_id, ip_address, ip_hash, user_agent, metadata, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			application_id, provider_id, ip_address, ip_hash, user_agent, metadata, created_at,
+			fingerprint_stable, fingerprint_cross_browser, fingerprint_full
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		`,
 		log.ID,
 		log.Action,
@@ -83,6 +85,9 @@ func (db *Database) CreateAuditLog(ctx context.Context, log *AuditLog) error {
 		log.UserAgent,
 		log.Metadata,
 		log.CreatedAt,
+		log.FingerprintStable,
+		log.FingerprintCrossBrowser,
+		log.FingerprintFull,
 	)
 
 	return duplicate(err)

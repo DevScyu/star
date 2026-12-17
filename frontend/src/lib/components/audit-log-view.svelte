@@ -536,11 +536,11 @@
                 </div>
             {/if}
 
-            {#if log.metadata}
+            {#snippet entries(title: string, values: [string, unknown][])}
                 <div>
-                    <h2 class="text-xs text-muted select-none">Details</h2>
+                    <h2 class="text-xs text-muted select-none">{title}</h2>
                     <dl class="mt-1 divide-y divide-background-200">
-                        {#each Object.entries(log.metadata) as [key, value] (key)}
+                        {#each values as [key, value] (key)}
                             <div class="flex items-baseline justify-between gap-6 py-1.5">
                                 <dt class="font-mono text-xs text-muted select-none">
                                     {key}
@@ -552,6 +552,18 @@
                         {/each}
                     </dl>
                 </div>
+            {/snippet}
+
+            {#if log.fingerprint_stable}
+                {@render entries("Fingerprint", [
+                    ["stable", log.fingerprint_stable],
+                    ["cross_browser", log.fingerprint_cross_browser],
+                    ["full", log.fingerprint_full],
+                ])}
+            {/if}
+
+            {#if log.metadata}
+                {@render entries("Details", Object.entries(log.metadata))}
             {/if}
 
             <p class="font-mono text-xs text-muted">{log.id}</p>

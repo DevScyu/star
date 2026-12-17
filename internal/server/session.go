@@ -10,6 +10,7 @@ import (
 	"github.com/tubblelive/star/internal/cache"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/login"
+	"github.com/tubblelive/star/internal/mfa"
 	"github.com/tubblelive/star/internal/openid"
 	"github.com/tubblelive/star/internal/permission"
 	"github.com/tubblelive/star/internal/server/common"
@@ -147,6 +148,16 @@ func refreshUserSession(ctx fiber.Ctx) error {
 		return fiber.NewError(401, "You are not signed in")
 	}
 
+	fingerprint := request.GetFingerprint(ctx)
+	enforced := current.Status == database.SessionStateActive && current.ExpiresAt.After(time.Now()) && current.FingerprintStable != nil
+
+	if enforced && (fingerprint == nil || fingerprint.IDs.Stable == "") {
+		return fiber.NewError(428, "Your browser could not be identified, please try again")
+	} else if enforced && !current.Matches(fingerprint) {
+		return reverifySession(ctx, star, current, user)
+	}
+
+	current.Fingerprint = database.FingerprintOf(fingerprint)
 	defaultApp := star.DefaultApp.Load()
 
 	refreshed, err := session.RefreshSession(ctx, star, current, defaultApp.SessionDuration.Duration())
@@ -174,6 +185,45 @@ func refreshUserSession(ctx fiber.Ctx) error {
 		AccessToken: string(accessToken),
 		ExpiresIn:   int64(defaultApp.TokenDuration.Duration().Seconds()),
 	})
+}
+
+func reverifySession(ctx fiber.Ctx, star *state.StarServer, current *database.Session, user *database.User) error {
+	clearSessionCookie(ctx, star)
+
+	if err := star.Database.RevokeSessionFamily(ctx, current.UserID, current.FamilyID, database.RevocationReasonFingerprintChanged); err != nil {
+		return err
+	}
+
+	cache.UpdateRevocations(ctx, star)
+	audit.Log(
+		ctx,
+		audit.SessionReverify,
+		audit.ByID(current.UserID),
+		audit.With("session", current.FamilyID),
+		audit.Private("previous_fingerprint", current.FingerprintStable),
+	)
+
+	factors, err := mfa.GetMFA(ctx, star, user.ID)
+	if err != nil {
+		return err
+	}
+
+	if current.ImpersonatorID != nil || len(factors) == 0 {
+		return fiber.NewError(401, "Your session was used from a different browser, please sign in again")
+	}
+
+	var account *database.Account
+	if current.AccountID != nil {
+		account = star.Database.GetAccountByID(ctx, *current.AccountID)
+	}
+
+	stage, err := login.CreateRequireMFAStage(ctx, star, user, account, factors)
+	if err != nil {
+		return err
+	}
+
+	ctx.Set(fiber.HeaderCacheControl, "no-store")
+	return ctx.JSON(stage)
 }
 
 func endUserSession(ctx fiber.Ctx) error {

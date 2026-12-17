@@ -19,6 +19,7 @@ type Config struct {
 	DatabaseURL    string           `env:"-"`
 	Origins        []string         `env:"ORIGIN,"`
 	Proxy          ProxyConfig
+	TLS            TLSConfig
 	Geolocation    GeoserviceConfig
 }
 
@@ -77,6 +78,10 @@ func LoadConfig() (*Config, error) {
 
 	if err := config.Proxy.parse(); err != nil {
 		return nil, err
+	}
+
+	if (config.TLS.CertFile == "") != (config.TLS.KeyFile == "") {
+		return nil, errors.New("TLS_CERT_FILE and TLS_KEY_FILE must be set together")
 	}
 
 	keys, err := loadKeys(config.KeyCompromised)

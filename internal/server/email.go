@@ -23,13 +23,13 @@ import (
 
 func emailRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailRead), middleware.RequirePermission(permission.PermissionReadEmails), getUserEmails)
-	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionAddEmails), addUserEmail)
+	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionAddEmails), middleware.RequireFingerprint, addUserEmail)
 
 	router.Post("/verify", middleware.RateLimit(10), middleware.OptionalAuth, verifyEmail)
 	router.Post("/resend", middleware.RateLimit(10), resendVerification)
 
-	router.Delete("/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionDeleteEmails), deleteUserEmail)
-	router.Post("/:email/primary", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionUpdatePrimaryEmail), updatePrimaryEmail)
+	router.Delete("/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionDeleteEmails), middleware.RequireFingerprint, deleteUserEmail)
+	router.Post("/:email/primary", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserEmailWrite), middleware.RequirePermission(permission.PermissionUpdatePrimaryEmail), middleware.RequireFingerprint, updatePrimaryEmail)
 }
 
 func getUserEmails(ctx fiber.Ctx) error {

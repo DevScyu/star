@@ -27,6 +27,7 @@ const (
 	SessionEnd       Action = "session.end"
 	SessionRevoke    Action = "session.revoke"
 	SessionRevokeAll Action = "session.revoke_all"
+	SessionReverify  Action = "session.reverify"
 	LoginFailed      Action = "login.failed"
 	LoginLocked      Action = "login.locked"
 
@@ -34,6 +35,7 @@ const (
 	PasswordRemove         Action = "password.remove"
 	PasswordResetRequest   Action = "password.reset_request"
 	PasswordReset          Action = "password.reset"
+	PasswordResetSend      Action = "password.reset_send"
 	PasswordSet            Action = "password.set"
 	PasswordRequireChange  Action = "password.require_change"
 	PasswordRequireAll     Action = "password.require_all"
@@ -145,6 +147,7 @@ var Definitions = []Definition{
 	{SessionEnd, "Signed out", "Sessions", SeverityInfo},
 	{SessionRevoke, "Session revoked", "Sessions", SeverityNotice},
 	{SessionRevokeAll, "All sessions revoked", "Sessions", SeverityNotice},
+	{SessionReverify, "Session used from a different browser", "Sessions", SeverityNotice},
 	{LoginFailed, "Sign in failed", "Sessions", SeverityNotice},
 	{LoginLocked, "Sign in locked", "Sessions", SeverityCritical},
 
@@ -152,6 +155,7 @@ var Definitions = []Definition{
 	{PasswordRemove, "Password removed", "Passwords", SeverityNotice},
 	{PasswordResetRequest, "Password reset requested", "Passwords", SeverityInfo},
 	{PasswordReset, "Password reset", "Passwords", SeverityNotice},
+	{PasswordResetSend, "Password reset emailed by admin", "Passwords", SeverityNotice},
 	{PasswordSet, "Password set by admin", "Passwords", SeverityCritical},
 	{PasswordRequireChange, "Password change required", "Passwords", SeverityNotice},
 	{PasswordRequireAll, "Password change required for all", "Passwords", SeverityCritical},

@@ -23,6 +23,7 @@ const (
 
 type DeviceAuthorization struct {
 	tampering.Seal
+	Fingerprint
 	ID            string  `json:"id"`
 	ApplicationID string  `json:"application_id" db:"application_id"`
 	UserID        *string `json:"user_id" db:"user_id"`
@@ -161,7 +162,7 @@ func (db *Database) CreateDeviceAuthorization(ctx context.Context, authorization
 	return duplicate(err)
 }
 
-func (db *Database) ApproveDeviceAuthorization(ctx context.Context, id string, userID string, scopes []string, authenticatedAt time.Time) (bool, error) {
+func (db *Database) ApproveDeviceAuthorization(ctx context.Context, id string, userID string, scopes []string, authenticatedAt time.Time, fingerprint Fingerprint) (bool, error) {
 	affected, err := sealedUpdate[DeviceAuthorization](
 		ctx,
 		db,
@@ -169,13 +170,17 @@ func (db *Database) ApproveDeviceAuthorization(ctx context.Context, id string, u
 		[]string{id},
 		`
 		UPDATE device_authorizations
-		SET status = $1, user_id = $2, scopes = $3, authenticated_at = $4
-		WHERE status = $5 AND expires_at > $6 AND id = ANY($7)
+		SET status = $1, user_id = $2, scopes = $3, authenticated_at = $4,
+			fingerprint_stable = $5, fingerprint_cross_browser = $6, fingerprint_full = $7
+		WHERE status = $8 AND expires_at > $9 AND id = ANY($10)
 		`,
 		DeviceAuthorizationApproved,
 		userID,
 		pq.StringArray(scopes),
 		authenticatedAt,
+		fingerprint.FingerprintStable,
+		fingerprint.FingerprintCrossBrowser,
+		fingerprint.FingerprintFull,
 		DeviceAuthorizationPending,
 		time.Now(),
 	)

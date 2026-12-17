@@ -89,13 +89,13 @@ func providerRouter(router fiber.Router) {
 	writeProviders := middleware.RequireScope(openid.ScopeAdminProvidersWrite)
 
 	router.Get("/", middleware.RequireAuth, readProviders, middleware.RequirePermission(permission.PermissionAdminReadProviders), getProviders)
-	router.Post("/", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminCreateProviders), createProvider)
+	router.Post("/", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminCreateProviders), middleware.RequireFingerprint, createProvider)
 
 	router.Get("/presets", middleware.RequireAuth, readProviders, middleware.RequirePermission(permission.PermissionAdminReadProviders), getProviderPresets)
 
 	router.Get("/:provider", middleware.RequireAuth, readProviders, middleware.RequirePermission(permission.PermissionAdminReadProviders), getProvider)
-	router.Patch("/:provider", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminWriteProviders), updateProvider)
-	router.Delete("/:provider", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminDeleteProviders), deleteProvider)
+	router.Patch("/:provider", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminWriteProviders), middleware.RequireFingerprint, updateProvider)
+	router.Delete("/:provider", middleware.RequireAuth, writeProviders, middleware.RequirePermission(permission.PermissionAdminDeleteProviders), middleware.RequireFingerprint, deleteProvider)
 }
 
 func getProviders(ctx fiber.Ctx) error {

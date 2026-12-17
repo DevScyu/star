@@ -26,7 +26,7 @@
     role="radiogroup"
     aria-label={label}
     class={cn(
-        "flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-background-200 bg-background p-1",
+        "relative flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-background-200 bg-background p-1",
         className,
     )}
 >

@@ -57,6 +57,7 @@ func RefreshSession(
 		current.Scopes,
 		duration,
 		current.AuthenticatedAt,
+		current.Fingerprint,
 	)
 
 	rotated, err := server.Database.RotateSession(ctx, current, session)

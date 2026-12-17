@@ -60,6 +60,14 @@
                     description: "Complete the challenge below to continue signing in",
                 };
             case "mfa":
+                if (intent?.reason === "verify") {
+                    return {
+                        title: "Confirm it's you",
+                        description:
+                            "Your session was used from a different browser, use a second factor to continue",
+                    };
+                }
+
                 return {
                     title: "Two-factor authentication",
                     description: {
@@ -118,6 +126,12 @@
     onMount(async () => {
         notice = localStorage.getItem("star-login-note");
         if (notice) localStorage.removeItem("star-login-note");
+
+        const pending = sessionStorage.getItem("star-verification");
+        if (pending) {
+            sessionStorage.removeItem("star-verification");
+            return handleStage(JSON.parse(pending));
+        }
 
         const flow = page.url.searchParams.get("flow");
         error = page.url.searchParams.get("error") ?? "";

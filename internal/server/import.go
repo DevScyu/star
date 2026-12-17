@@ -27,11 +27,11 @@ func importRouter(router fiber.Router) {
 	importPermission := middleware.RequirePermission(permission.PermissionAdminImportUsers)
 
 	router.Get("/jobs", middleware.RequireAuth, readScope, importPermission, getImportJobs)
-	router.Post("/jobs", middleware.RequireAuth, writeScope, importPermission, createImportJob)
+	router.Post("/jobs", middleware.RequireAuth, writeScope, importPermission, middleware.RequireFingerprint, createImportJob)
 	router.Get("/jobs/:job", middleware.RequireAuth, readScope, importPermission, getImportJob)
-	router.Put("/jobs/:job/upload", middleware.RequireAuth, writeScope, importPermission, uploadImportChunk)
-	router.Post("/jobs/:job/start", middleware.RequireAuth, writeScope, importPermission, startImportJob)
-	router.Post("/jobs/:job/cancel", middleware.RequireAuth, writeScope, importPermission, cancelImportJob)
+	router.Put("/jobs/:job/upload", middleware.RequireAuth, writeScope, importPermission, middleware.RequireFingerprint, uploadImportChunk)
+	router.Post("/jobs/:job/start", middleware.RequireAuth, writeScope, importPermission, middleware.RequireFingerprint, startImportJob)
+	router.Post("/jobs/:job/cancel", middleware.RequireAuth, writeScope, importPermission, middleware.RequireFingerprint, cancelImportJob)
 	router.Get("/jobs/:job/failures", middleware.RequireAuth, readScope, importPermission, downloadImportFailures)
 }
 

@@ -39,11 +39,11 @@ func settingsRouter(router fiber.Router) {
 	writeSettings := middleware.RequireScope(openid.ScopeAdminSettingsWrite)
 
 	router.Get("/", middleware.RequireAuth, readSettings, middleware.RequirePermission(permission.PermissionAdminReadSettings), getSettings)
-	router.Patch("/", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), updateSettings)
+	router.Patch("/", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), middleware.RequireFingerprint, updateSettings)
 	router.Get("/password-algorithms", middleware.RequireAuth, readSettings, middleware.RequirePermission(permission.PermissionAdminReadSettings), getPasswordAlgorithms)
 	router.Get("/disposable-domains", middleware.RequireAuth, readSettings, middleware.RequirePermission(permission.PermissionAdminReadSettings), getDisposableDomains)
-	router.Post("/email/test", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), middleware.RateLimit(5), testEmailSettings)
-	router.Post("/captcha/test", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), middleware.RateLimit(10), testCaptchaSettings)
+	router.Post("/email/test", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), middleware.RequireFingerprint, middleware.RateLimit(5), testEmailSettings)
+	router.Post("/captcha/test", middleware.RequireAuth, writeSettings, middleware.RequirePermission(permission.PermissionAdminWriteSettings), middleware.RequireFingerprint, middleware.RateLimit(10), testCaptchaSettings)
 }
 
 var errSettingsTampered = fiber.NewError(409, "The stored settings failed their integrity check, trust or discard them from Security Alerts before saving")

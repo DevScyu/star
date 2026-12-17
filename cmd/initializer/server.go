@@ -16,7 +16,9 @@ import (
 	"github.com/tubblelive/star/internal/config"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/database/seed"
+	"github.com/tubblelive/star/internal/fingerprint"
 	"github.com/tubblelive/star/internal/importer"
+	"github.com/tubblelive/star/internal/outbound"
 	"github.com/tubblelive/star/internal/passkey"
 	"github.com/tubblelive/star/internal/revocation"
 	"github.com/tubblelive/star/internal/state"
@@ -64,12 +66,13 @@ func PrepareServer() *state.StarServer {
 	}
 
 	star := state.StarServer{
-		Database:    db,
-		GeoService:  config.Geolocation.CreateService(),
-		WebAuthn:    relyingParty,
-		Config:      config,
-		StartedAt:   time.Now(),
-		Revocations: revocation.NewList(),
+		Database:     db,
+		GeoService:   config.Geolocation.CreateService(),
+		WebAuthn:     relyingParty,
+		Config:       config,
+		StartedAt:    time.Now(),
+		Revocations:  revocation.NewList(),
+		Fingerprints: fingerprint.NewService(outbound.Public, config.Keys),
 	}
 
 	if err := seed.Seed(context.Background(), &star); err != nil {

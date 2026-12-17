@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,8 +12,32 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/tubblelive/star/cmd/initializer"
+	"github.com/tubblelive/star/internal/config"
+	"github.com/tubblelive/star/internal/fingerprint"
 	"github.com/tubblelive/star/internal/server"
 )
+
+func listen(app *fiber.App, settings *config.Config) error {
+	address := fmt.Sprintf("[::]:%d", settings.Port)
+	if !settings.TLS.Enabled() {
+		return app.Listen(address)
+	}
+
+	certificate, err := tls.LoadX509KeyPair(settings.TLS.CertFile, settings.TLS.KeyFile)
+	if err != nil {
+		return fmt.Errorf("failed to load tls certificate: %w", err)
+	}
+
+	inner, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+
+	return app.Listener(fingerprint.Listen(inner, &tls.Config{
+		Certificates: []tls.Certificate{certificate},
+		MinVersion:   tls.VersionTLS12,
+	}))
+}
 
 func main() {
 	started := time.Now()
@@ -37,9 +63,7 @@ func main() {
 	})
 
 	go func() {
-		address := fmt.Sprintf("[::]:%d", star.Config.Port)
-
-		if err := app.Listen(address); err != nil {
+		if err := listen(app, star.Config); err != nil {
 			slog.Error("failed to start server", "err", err)
 			os.Exit(1)
 		}

@@ -9,10 +9,11 @@ import (
 )
 
 type ProxyConfig struct {
-	Enabled  bool     `env:"TRUST_PROXY,false"`
-	Header   string   `env:"PROXY_HEADER,X-Forwarded-For"`
-	Trusted  []string `env:"TRUSTED_PROXIES,"`
-	prefixes []netip.Prefix
+	Enabled   bool     `env:"TRUST_PROXY,false"`
+	Header    string   `env:"PROXY_HEADER,X-Forwarded-For"`
+	Trusted   []string `env:"TRUSTED_PROXIES,"`
+	JA4Header string   `env:"PROXY_JA4_HEADER,"`
+	prefixes  []netip.Prefix
 }
 
 func (p *ProxyConfig) parse() error {
@@ -48,8 +49,12 @@ func (p *ProxyConfig) isTrusted(addr netip.Addr) bool {
 	})
 }
 
+func (p *ProxyConfig) Trusts(remote netip.Addr) bool {
+	return p.Enabled && p.isTrusted(remote)
+}
+
 func (p *ProxyConfig) ClientIP(remote netip.Addr, header string) string {
-	if !p.Enabled || !p.isTrusted(remote) {
+	if !p.Trusts(remote) {
 		return remote.Unmap().String()
 	}
 

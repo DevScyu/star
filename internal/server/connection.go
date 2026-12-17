@@ -21,8 +21,8 @@ import (
 
 func connectionRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAccountRead), getConnections)
-	router.Post("/:provider", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAccountWrite), middleware.RequirePermission(permission.PermissionManageConnections), startConnection)
-	router.Delete("/:provider", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAccountWrite), middleware.RequirePermission(permission.PermissionManageConnections), deleteConnection)
+	router.Post("/:provider", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAccountWrite), middleware.RequirePermission(permission.PermissionManageConnections), middleware.RequireFingerprint, startConnection)
+	router.Delete("/:provider", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAccountWrite), middleware.RequirePermission(permission.PermissionManageConnections), middleware.RequireFingerprint, deleteConnection)
 }
 
 func getConnections(ctx fiber.Ctx) error {

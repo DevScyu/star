@@ -60,6 +60,7 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 			fiber.HeaderAccept,
 			fiber.HeaderOrigin,
 			"x-captcha-token",
+			"x-star-fingerprint",
 		},
 		ExposeHeaders: []string{
 			fiber.HeaderWWWAuthenticate,
@@ -188,6 +189,7 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 	api.Route("/alert", alertRouter)
 	api.Route("/audit", auditRouter)
 	api.Route("/backup", backupRouter)
+	api.Route("/fingerprint", fingerprintRouter)
 
 	api.All("*", func(ctx fiber.Ctx) error {
 		// We don't want API routes to fallback to the frontend and send a 200

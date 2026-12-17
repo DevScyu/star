@@ -33,15 +33,15 @@ func userRouter(router fiber.Router) {
 		getAllUsers,
 	)
 
-	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), createUser)
+	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, createUser)
 
 	router.Route("/import", importRouter)
 
 	router.Get("/register", getRegisterRequirements)
 	router.Post("/register", middleware.RequireCaptcha, registerUser)
 
-	router.Post("/password/change", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserPasswordWrite), middleware.RequirePermission(permission.PermissionChangePassword), changePassword)
-	router.Delete("/password", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserPasswordWrite), middleware.RequirePermission(permission.PermissionChangePassword), deletePassword)
+	router.Post("/password/change", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserPasswordWrite), middleware.RequirePermission(permission.PermissionChangePassword), middleware.RequireFingerprint, changePassword)
+	router.Delete("/password", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserPasswordWrite), middleware.RequirePermission(permission.PermissionChangePassword), middleware.RequireFingerprint, deletePassword)
 	router.Route("/password/reset", passwordResetRouter)
 	router.Post(
 		"/password/require-change",
@@ -49,6 +49,7 @@ func userRouter(router fiber.Router) {
 		middleware.RequireScope(openid.ScopeAdminUsersWrite),
 		middleware.RequireScope(openid.ScopeAdminTokensWrite),
 		middleware.RequirePermission(permission.PermissionAdminRequirePasswordChange),
+		middleware.RequireFingerprint,
 		adminRequirePasswordChangeForAll,
 	)
 
@@ -65,31 +66,32 @@ func userRouter(router fiber.Router) {
 	router.Post("/me/deletion", middleware.RateLimit(5), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserDelete), middleware.RequirePermission(permission.PermissionDeleteSelf), requestDeletion)
 	router.Post("/deletion/verify", middleware.RateLimit(10), verifyDeletionRequest)
 	router.Post("/deletion/confirm", middleware.RateLimit(10), confirmDeletionRequest)
-	router.Get("/:user/export", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminExportUsers), adminExportUser)
+	router.Get("/:user/export", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminExportUsers), middleware.RequireFingerprint, adminExportUser)
 
 	router.Get("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUser)
-	router.Patch("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminUpdateUser)
-	router.Delete("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminDeleteUser)
+	router.Patch("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminUpdateUser)
+	router.Delete("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminDeleteUser)
 	router.Get("/:user/sessions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUserSessions)
-	router.Delete("/:user/sessions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminInvalidateUserSessions)
-	router.Delete("/:user/sessions/:session", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminInvalidateUserSession)
+	router.Delete("/:user/sessions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminInvalidateUserSessions)
+	router.Delete("/:user/sessions/:session", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminInvalidateUserSession)
 	router.Get("/:user/emails", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUserEmails)
-	router.Post("/:user/emails", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminAddUserEmail)
-	router.Patch("/:user/emails/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminUpdateUserEmail)
-	router.Delete("/:user/emails/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminDeleteUserEmail)
-	router.Post("/:user/emails/:email/primary", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminSetPrimaryEmail)
-	router.Post("/:user/password", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminSetPassword)
-	router.Post("/:user/password/require-change", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminRequirePasswordChange)
+	router.Post("/:user/emails", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminAddUserEmail)
+	router.Patch("/:user/emails/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminUpdateUserEmail)
+	router.Delete("/:user/emails/:email", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminDeleteUserEmail)
+	router.Post("/:user/emails/:email/primary", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminSetPrimaryEmail)
+	router.Post("/:user/password", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminSetPassword)
+	router.Post("/:user/password/reset", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminSendPasswordReset)
+	router.Post("/:user/password/require-change", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminRequirePasswordChange)
 	router.Get("/:user/impersonate/applications", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersImpersonate), middleware.RequirePermission(permission.PermissionAdminImpersonateUsers), getImpersonationApplications)
-	router.Post("/:user/impersonate", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersImpersonate), middleware.RequirePermission(permission.PermissionAdminImpersonateUsers), impersonateUser)
-	router.Delete("/:user/lockout", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), adminClearLockout)
+	router.Post("/:user/impersonate", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersImpersonate), middleware.RequirePermission(permission.PermissionAdminImpersonateUsers), middleware.RequireFingerprint, impersonateUser)
+	router.Delete("/:user/lockout", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminClearLockout)
 	router.Get("/:user/suspensions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUserSuspensions)
-	router.Post("/:user/suspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), adminSuspendUser)
-	router.Post("/:user/unsuspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), adminUnsuspendUser)
-	router.Post("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminScheduleDeletion)
-	router.Delete("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminCancelDeletion)
-	router.Post("/:user/invite", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), regenerateInvite)
-	router.Post("/:user/invite/email", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), emailInvite)
+	router.Post("/:user/suspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), middleware.RequireFingerprint, adminSuspendUser)
+	router.Post("/:user/unsuspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), middleware.RequireFingerprint, adminUnsuspendUser)
+	router.Post("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminScheduleDeletion)
+	router.Delete("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminCancelDeletion)
+	router.Post("/:user/invite", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), middleware.RequireFingerprint, regenerateInvite)
+	router.Post("/:user/invite/email", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), middleware.RequireFingerprint, emailInvite)
 }
 
 // misc: maybe move this to transformer?

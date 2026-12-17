@@ -22,14 +22,14 @@ func shortcutRouter(router fiber.Router) {
 	deleteApplications := middleware.RequireScope(openid.ScopeApplicationsDelete)
 
 	router.Get("/", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getShortcuts)
-	router.Post("/", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionCreateApplications), createShortcut)
+	router.Post("/", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionCreateApplications), middleware.RequireFingerprint, createShortcut)
 
 	router.Get("/:shortcut", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getShortcut)
-	router.Patch("/:shortcut", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), updateShortcut)
-	router.Delete("/:shortcut", middleware.RequireAuth, deleteApplications, middleware.RequirePermission(permission.PermissionDeleteApplications), deleteShortcut)
+	router.Patch("/:shortcut", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, updateShortcut)
+	router.Delete("/:shortcut", middleware.RequireAuth, deleteApplications, middleware.RequirePermission(permission.PermissionDeleteApplications), middleware.RequireFingerprint, deleteShortcut)
 
-	router.Put("/:shortcut/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), uploadShortcutIcon)
-	router.Delete("/:shortcut/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), deleteShortcutIcon)
+	router.Put("/:shortcut/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, uploadShortcutIcon)
+	router.Delete("/:shortcut/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, deleteShortcutIcon)
 }
 
 func onShortcut(shortcut *database.Shortcut) audit.Option {

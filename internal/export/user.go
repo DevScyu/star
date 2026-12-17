@@ -3,6 +3,7 @@ package export
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/tubblelive/star/internal/audit"
@@ -197,9 +198,12 @@ func auditLog(record database.AuditLog, userID string) AuditLog {
 		TargetName:    record.TargetName,
 		ApplicationID: record.Application,
 		ProviderID:    record.Provider,
-		Metadata:      record.Metadata,
+		Metadata:      maps.Clone(record.Metadata),
 		CreatedAt:     record.CreatedAt,
 	}
+
+	delete(log.Metadata, "risk")
+	delete(log.Metadata, "previous_fingerprint")
 
 	if record.ActorID != nil && *record.ActorID == userID {
 		log.Actor = "you"

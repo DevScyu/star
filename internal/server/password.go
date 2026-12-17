@@ -14,6 +14,7 @@ import (
 	"github.com/tubblelive/star/internal/permission"
 	"github.com/tubblelive/star/internal/server/common"
 	"github.com/tubblelive/star/internal/server/middleware"
+	"github.com/tubblelive/star/internal/server/request"
 	"github.com/tubblelive/star/internal/server/types"
 	"github.com/tubblelive/star/internal/state"
 )
@@ -58,16 +59,7 @@ func requestPasswordReset(ctx fiber.Ctx) error {
 		return ctx.JSON(success)
 	}
 
-	created := time.Now()
-	reset := &database.PasswordReset{
-		ID:        database.CreateID(database.PasswordResetKey),
-		UserID:    user.ID,
-		Token:     database.CreatePasswordResetToken(),
-		ExpiresAt: created.Add(time.Minute * 30),
-		CreatedAt: created,
-	}
-
-	issued, err := star.Database.IssuePasswordReset(ctx, reset)
+	reset, issued, err := issuePasswordReset(ctx, star, user.ID)
 	if err != nil {
 		return err
 	} else if !issued {
@@ -77,27 +69,103 @@ func requestPasswordReset(ctx fiber.Ctx) error {
 	slog.Info("password reset requested", "user", user.ID)
 	audit.Log(ctx, audit.PasswordResetRequest, audit.By(user))
 
-	go sendPasswordResetEmail(star, user.Name, userEmail.Email, reset.Token, star.ClientIP(ctx))
+	message := emails.PasswordResetData{
+		Name:      user.Name,
+		IPAddress: star.ClientIP(ctx),
+	}
+
+	go func() {
+		if err := sendPasswordResetEmail(star, userEmail.Email, reset.Token, message); err != nil {
+			slog.Warn("failed to send password reset email", "err", err, "email", userEmail.Email)
+		}
+	}()
 
 	return ctx.JSON(success)
 }
 
-func sendPasswordResetEmail(star *state.StarServer, name string, address string, token string, ipAddress string) {
-	err := star.Email().Send(
-		address,
-		"Reset your password",
-		emails.PasswordReset,
-		emails.PasswordResetData{
-			Brand:     branding.ForEmail(star.Branding.Load(), star.Config.ServerURL),
-			Name:      name,
-			ResetURL:  emails.PasswordResetURL(star.Config.ServerURL, token),
-			IPAddress: ipAddress,
-		},
-	)
+func adminSendPasswordReset(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
 
-	if err != nil {
-		slog.Warn("failed to send password reset email", "err", err, "email", address)
+	if !star.EmailConfig().IsEnabled() {
+		return fiber.NewError(400, "Email is not configured on this server")
 	}
+
+	requesterID, err := request.GetUserID(ctx)
+	if err != nil {
+		return err
+	}
+
+	user := star.Database.GetUserByID(ctx, ctx.Params("user"))
+	if user == nil {
+		return fiber.NewError(404, "User not found")
+	}
+
+	if err := requireManagement(ctx, user); err != nil {
+		return err
+	}
+
+	if user.Type == database.UserTypeService {
+		return fiber.NewError(400, "Service accounts can not have a password")
+	}
+
+	if !star.Database.UserHasPermission(ctx, user.ID, permission.PermissionResetPassword.Name) {
+		return fiber.NewError(403, "Password resets are not permitted for this account")
+	}
+
+	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
+	if account == nil || account.Password == nil {
+		return fiber.NewError(400, "This user does not have a password to reset")
+	}
+
+	primary := verifiedPrimaryEmail(ctx, star, user.ID)
+	if primary == nil {
+		return fiber.NewError(400, "This user has no verified primary email to send the reset to")
+	}
+
+	reset, issued, err := issuePasswordReset(ctx, star, user.ID)
+	if err != nil {
+		return err
+	} else if !issued {
+		return fiber.NewError(429, "A password reset was sent to this user less than a minute ago")
+	}
+
+	message := emails.PasswordResetData{
+		Name:          user.Name,
+		Administrator: true,
+	}
+
+	if err := sendPasswordResetEmail(star, primary.Email, reset.Token, message); err != nil {
+		slog.Warn("failed to send password reset email", "err", err, "user", user.ID)
+		return fiber.NewError(502, "Failed to send the password reset email, try again in a minute")
+	}
+
+	slog.Info("password reset sent", "user", user.ID, "by", requesterID)
+	audit.Log(ctx, audit.PasswordResetSend, audit.OnUser(user), audit.Private("email", primary.Email))
+
+	return ctx.JSON(fiber.Map{
+		"success": true,
+	})
+}
+
+func issuePasswordReset(ctx fiber.Ctx, star *state.StarServer, userID string) (*database.PasswordReset, bool, error) {
+	created := time.Now()
+	reset := &database.PasswordReset{
+		ID:        database.CreateID(database.PasswordResetKey),
+		UserID:    userID,
+		Token:     database.CreatePasswordResetToken(),
+		ExpiresAt: created.Add(time.Minute * 30),
+		CreatedAt: created,
+	}
+
+	issued, err := star.Database.IssuePasswordReset(ctx, reset)
+	return reset, issued, err
+}
+
+func sendPasswordResetEmail(star *state.StarServer, address string, token string, data emails.PasswordResetData) error {
+	data.Brand = branding.ForEmail(star.Branding.Load(), star.Config.ServerURL)
+	data.ResetURL = emails.PasswordResetURL(star.Config.ServerURL, token)
+
+	return star.Email().Send(address, "Reset your password", emails.PasswordReset, data)
 }
 
 func notifyPasswordChanged(ctx fiber.Ctx, star *state.StarServer, userID string, ipAddress string) {

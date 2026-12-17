@@ -23,6 +23,7 @@ func deviceRouter(router fiber.Router) {
 		middleware.RequireAuth,
 		middleware.RequireScope(openid.ScopeUserAuthorizeApps),
 		middleware.RequirePermission(permission.PermissionCreateAuthorization),
+		middleware.RequireFingerprint,
 		middleware.UserFailureLimit(5, time.Minute*10),
 	)
 
@@ -138,7 +139,15 @@ func approveDevice(ctx fiber.Ctx, star *state.StarServer, authorization *databas
 
 	authenticatedAt := sessionAuthenticatedAt(ctx, star, jwt.SessionID, user.ID)
 
-	approved, err := star.Database.ApproveDeviceAuthorization(ctx, authorization.ID, user.ID, scopes, authenticatedAt)
+	approved, err := star.Database.ApproveDeviceAuthorization(
+		ctx,
+		authorization.ID,
+		user.ID,
+		scopes,
+		authenticatedAt,
+		database.FingerprintOf(request.GetFingerprint(ctx)),
+	)
+
 	if err != nil {
 		return err
 	} else if !approved {

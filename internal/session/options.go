@@ -14,4 +14,5 @@ type Options struct {
 	Scopes          []string
 	Duration        time.Duration
 	AuthenticatedAt time.Time
+	Fingerprint     database.Fingerprint
 }

@@ -1,6 +1,7 @@
 // Super simple library for working with the Star API
 
 import { env } from "$env/dynamic/public";
+import { collect, type Payload as FingerprintPayload } from "@/fingerprint";
 import { getJWT, refreshAccessToken, token } from "@/index";
 import type { UsernameRules } from "@/username";
 import type {
@@ -115,8 +116,63 @@ export type StarScope =
   | "star:admin:backups:read"
   | "star:admin:backups:write";
 
-export const api = ky.extend({
+interface FingerprintToken {
+  token: string | null;
+  expiresAt: number;
+}
+
+let fingerprintPayload: Promise<FingerprintPayload> | null = null;
+let fingerprint: Promise<FingerprintToken> | null = null;
+
+const issueFingerprint = async (): Promise<FingerprintToken> => {
+  const payload = await (fingerprintPayload ??= collect()).catch(() => null);
+  const interrupted =
+    !payload ||
+    Object.values(payload.signals).some(
+      (signal) => signal.status === "timeout",
+    );
+
+  if (interrupted) fingerprintPayload = null;
+
+  const response = payload
+    ? await ky
+        .post("api/fingerprint", {
+          prefixUrl: API_URL,
+          json: payload,
+          retry: 0,
+        })
+        .json<FingerprintResponse>()
+        .catch(() => null)
+    : null;
+
+  if (!response) return { token: null, expiresAt: Date.now() + 10_000 };
+
+  const lifetime = interrupted ? 10 : response.expires_in - 60;
+  return { token: response.token, expiresAt: Date.now() + lifetime * 1000 };
+};
+
+const getFingerprint = async (): Promise<string | null> => {
+  const pending = (fingerprint ??= issueFingerprint());
+  const current = await pending;
+  if (Date.now() < current.expiresAt) return current.token;
+
+  if (fingerprint === pending) fingerprint = issueFingerprint();
+  return (await fingerprint).token;
+};
+
+const base = ky.extend({
   prefixUrl: API_URL,
+  hooks: {
+    beforeRequest: [
+      async (request: KyRequest) => {
+        const value = await getFingerprint();
+        if (value) request.headers.set("X-Star-Fingerprint", value);
+      },
+    ],
+  },
+});
+
+export const api = base.extend({
   retry: {
     limit: 3,
     retryOnTimeout: true,
@@ -379,15 +435,15 @@ export const register = async (data: RegisterRequest) => {
 };
 
 export const refreshSession = async () => {
-  return ky
-    .post("api/user/session", { prefixUrl: API_URL, credentials: "include" })
-    .json<SessionRefreshResponse>()
+  return base
+    .post("api/user/session", { credentials: "include" })
+    .json<SessionRefreshResponse | LoginMfaResponse>()
     .catch(orError);
 };
 
 export const endSession = async () => {
-  return ky
-    .delete("api/user/session", { prefixUrl: API_URL, credentials: "include" })
+  return base
+    .delete("api/user/session", { credentials: "include" })
     .catch(() => null);
 };
 
@@ -1056,6 +1112,13 @@ export const adminSetPassword = async (user: string, password: string) => {
     .post(`api/user/${encodeURIComponent(user)}/password`, {
       json: { password },
     })
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const sendPasswordReset = async (user: string) => {
+  return api
+    .post(`api/user/${encodeURIComponent(user)}/password/reset`)
     .json<{ success: boolean }>()
     .catch(orError);
 };
@@ -1868,6 +1931,11 @@ export interface SessionRefreshResponse {
   expires_in: number;
 }
 
+export interface FingerprintResponse {
+  token: string;
+  expires_in: number;
+}
+
 export interface LoginMfaResponse {
   next: "mfa_required";
   flow: string;
@@ -2449,7 +2517,8 @@ export type RevocationReason =
   | "application_deleted"
   | "application_access_changed"
   | "connection_removed"
-  | "manual";
+  | "manual"
+  | "fingerprint_changed";
 
 export interface TokenRevocation {
   subject: string;
@@ -2509,6 +2578,9 @@ export interface AuditLog {
   provider_id: string | null;
   ip_address: string | null;
   user_agent: string | null;
+  fingerprint_stable: string | null;
+  fingerprint_cross_browser: string | null;
+  fingerprint_full: string | null;
   metadata: Record<string, unknown> | null;
   created_at: string;
 }

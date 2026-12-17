@@ -12,6 +12,7 @@ import (
 	"github.com/tubblelive/star/internal/cryptography"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/email"
+	"github.com/tubblelive/star/internal/fingerprint"
 	"github.com/tubblelive/star/internal/geolocation"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/revocation"
@@ -28,11 +29,12 @@ type StarServer struct {
 	InFlight   atomic.Int64
 
 	// Cached data
-	Settings    atomic.Pointer[database.Settings]
-	Branding    atomic.Pointer[database.Branding]
-	DefaultApp  atomic.Pointer[database.Application]
-	SigningKeys atomic.Pointer[[]database.SigningKey]
-	Revocations *revocation.List
+	Settings     atomic.Pointer[database.Settings]
+	Branding     atomic.Pointer[database.Branding]
+	DefaultApp   atomic.Pointer[database.Application]
+	SigningKeys  atomic.Pointer[[]database.SigningKey]
+	Revocations  *revocation.List
+	Fingerprints *fingerprint.Service
 }
 
 func (s *StarServer) EmailConfig() email.Config {

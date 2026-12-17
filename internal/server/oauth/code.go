@@ -55,6 +55,7 @@ func authorizationCodeGrant(ctx fiber.Ctx, form url.Values, application *databas
 		scopes:          authCode.Scopes,
 		nonce:           authCode.Nonce,
 		authenticatedAt: authCode.AuthenticatedAt,
+		fingerprint:     authCode.Fingerprint,
 		redeem: func(familyID string) (bool, error) {
 			return star.Database.RedeemAuthorizationCode(ctx, authCode.ID, familyID)
 		},

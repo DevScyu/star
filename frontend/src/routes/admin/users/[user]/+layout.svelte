@@ -52,6 +52,7 @@
     let signOutModal = $state<ConfirmModal>();
     let revokeTokensModal = $state<ConfirmModal>();
     let requirePasswordChangeModal = $state<ConfirmModal>();
+    let sendPasswordResetModal = $state<ConfirmModal>();
     let convertModal = $state<ConfirmModal>();
     let passwordModal = $state<Modal>();
     let suspendModal = $state<SuspendModal>();
@@ -145,6 +146,22 @@
                 icon: "key",
                 group: "account",
                 onclick: openPasswordModal,
+            });
+        }
+
+        const canSendPasswordReset =
+            canWrite &&
+            manageable &&
+            user?.has_password &&
+            user.email_verified &&
+            !isService;
+
+        if (canSendPasswordReset) {
+            items.push({
+                label: "Send password reset",
+                icon: "mail-forward",
+                group: "account",
+                onclick: () => sendPasswordResetModal?.open(),
             });
         }
 
@@ -305,6 +322,18 @@
 
         passwordModal?.close();
         toast.success("Successfully changed the user's password");
+    };
+
+    const sendPasswordReset = async () => {
+        if (!user) return;
+
+        const result = await star.sendPasswordReset(user.id);
+        if ("error" in result) {
+            toast.error(result.message);
+            return false;
+        }
+
+        toast.success(`Sent a password reset email to ${user.username}`);
     };
 
     const requirePasswordChange = async () => {
@@ -608,6 +637,18 @@
             </div>
         </form>
     </Modal>
+
+    <ConfirmModal
+        bind:this={sendPasswordResetModal}
+        title="Send password reset"
+        confirmLabel="Send email"
+        variant="primary"
+        onconfirm={sendPasswordReset}
+    >
+        A password reset link valid for 30 minutes will be sent to
+        <span class="text-foreground">{user.email}</span>. Any previous reset
+        link for <span class="text-foreground">{user.username}</span> stops working.
+    </ConfirmModal>
 
     <ConfirmModal
         bind:this={requirePasswordChangeModal}

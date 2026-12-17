@@ -54,10 +54,11 @@ type VerificationData struct {
 }
 
 type PasswordResetData struct {
-	Brand     Branding
-	Name      string
-	ResetURL  string
-	IPAddress string
+	Brand         Branding
+	Name          string
+	ResetURL      string
+	IPAddress     string
+	Administrator bool
 }
 
 type PasswordChangedData struct {

@@ -26,16 +26,16 @@ func backupRouter(router fiber.Router) {
 
 	router.Get("/overview", middleware.RequireAuth, readScope, readPermission, getBackupOverview)
 	router.Get("/jobs", middleware.RequireAuth, readScope, readPermission, getBackupJobs)
-	router.Post("/jobs", middleware.RequireAuth, writeScope, writePermission, middleware.RateLimit(5), createBackup)
-	router.Delete("/jobs/:job", middleware.RequireAuth, writeScope, writePermission, deleteBackup)
-	router.Post("/jobs/:job/download", middleware.RequireAuth, writeScope, restorePermission, middleware.RateLimit(10), downloadBackup)
-	router.Post("/jobs/:job/restore", middleware.RequireAuth, writeScope, restorePermission, middleware.RateLimit(5), restoreBackup)
-	router.Post("/sync", middleware.RequireAuth, writeScope, writePermission, middleware.RateLimit(5), syncBackups)
+	router.Post("/jobs", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, middleware.RateLimit(5), createBackup)
+	router.Delete("/jobs/:job", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, deleteBackup)
+	router.Post("/jobs/:job/download", middleware.RequireAuth, writeScope, restorePermission, middleware.RequireFingerprint, middleware.RateLimit(10), downloadBackup)
+	router.Post("/jobs/:job/restore", middleware.RequireAuth, writeScope, restorePermission, middleware.RequireFingerprint, middleware.RateLimit(5), restoreBackup)
+	router.Post("/sync", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, middleware.RateLimit(5), syncBackups)
 	router.Get("/settings", middleware.RequireAuth, readScope, readPermission, getBackupSettings)
-	router.Patch("/settings", middleware.RequireAuth, writeScope, writePermission, updateBackupSettings)
-	router.Post("/settings/test", middleware.RequireAuth, writeScope, writePermission, middleware.RateLimit(5), testBackupStorage)
-	router.Post("/passphrase", middleware.RequireAuth, writeScope, writePermission, middleware.RateLimit(5), setBackupPassphrase)
-	router.Get("/recovery-key", middleware.RequireAuth, writeScope, restorePermission, middleware.RateLimit(10), downloadRecoveryKey)
+	router.Patch("/settings", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, updateBackupSettings)
+	router.Post("/settings/test", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, middleware.RateLimit(5), testBackupStorage)
+	router.Post("/passphrase", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, middleware.RateLimit(5), setBackupPassphrase)
+	router.Get("/recovery-key", middleware.RequireAuth, writeScope, restorePermission, middleware.RequireFingerprint, middleware.RateLimit(10), downloadRecoveryKey)
 }
 
 func getBackupOverview(ctx fiber.Ctx) error {

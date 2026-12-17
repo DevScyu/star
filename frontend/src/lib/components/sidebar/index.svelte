@@ -128,8 +128,13 @@
                   permission: "admin:alert:read",
                 },
                 {
-                  href: "/admin/audit",
+                  href: "/admin/audit/log",
                   label: "Audit Log",
+                  permission: "admin:audit:read",
+                },
+                {
+                  href: "/admin/audit/settings",
+                  label: "Settings",
                   permission: "admin:audit:read",
                 },
               ]}
@@ -197,11 +202,6 @@
                   { href: "/admin/settings/passwords", label: "Passwords" },
                   { href: "/admin/settings/usernames", label: "Usernames" },
                   { href: "/admin/settings/branding", label: "Branding" },
-                  {
-                    href: "/admin/settings/audit",
-                    label: "Audit Log",
-                    permission: "admin:audit:read",
-                  },
                 ]}
               />
             {/if}

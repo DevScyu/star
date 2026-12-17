@@ -35,7 +35,7 @@ export const restoreSession = async () => {
   await refreshAccessToken();
 };
 
-export type LoginReason = "authorize" | "reauthenticate";
+export type LoginReason = "authorize" | "reauthenticate" | "verify";
 
 export interface LoginIntent {
   returnTo: string;
@@ -146,7 +146,20 @@ const requestAccessToken = async (): Promise<string | null> => {
     const result = await star.refreshSession();
     if ("error" in result) {
       console.error(`Failed to refresh access token: ${result.message}`);
+      if (result.status !== 428) clearSession();
+
+      return null;
+    }
+
+    if ("flow" in result) {
+      const returnTo =
+        location.pathname === "/login"
+          ? "/"
+          : location.pathname + location.search;
+
       clearSession();
+      sessionStorage.setItem("star-verification", JSON.stringify(result));
+      requestLogin({ returnTo, reason: "verify" });
 
       return null;
     }

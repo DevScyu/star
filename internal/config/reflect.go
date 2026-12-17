@@ -50,12 +50,12 @@ func loadConfig(config any) error {
 		}
 
 		value := getEnv(envTag, defaultValue)
-		isEmptySlice := field.Kind() == reflect.Slice && len(data) > 1 && value == ""
+		optional := len(data) > 1 && value == ""
 
 		if value == "" && fieldType.Type.Kind() == reflect.Ptr {
 			field.Set(reflect.Zero(fieldType.Type))
 			continue
-		} else if isEmptySlice {
+		} else if optional {
 			field.Set(reflect.Zero(fieldType.Type))
 			continue
 		} else if value == "" {

@@ -32,6 +32,7 @@ func Log(ctx fiber.Ctx, action Action, options ...Option) {
 	if !entry.anonymize {
 		entry.Address = new(star.ClientIP(ctx))
 		entry.UserAgent = userAgent(ctx)
+		entry.attachFingerprint(ctx)
 	}
 
 	if err := write(ctx, star, &entry.AuditLog); err != nil {
@@ -128,6 +129,18 @@ func userAgent(ctx fiber.Ctx) *string {
 	}
 
 	return &agent
+}
+
+func (entry *record) attachFingerprint(ctx fiber.Ctx) {
+	result := request.GetFingerprint(ctx)
+	if result == nil {
+		return
+	}
+
+	entry.Fingerprint = database.FingerprintOf(result)
+	if result.Risk.Flagged() {
+		entry.set("risk", result.Risk)
+	}
 }
 
 func (entry *record) set(key string, value any) {

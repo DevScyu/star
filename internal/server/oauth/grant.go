@@ -26,6 +26,7 @@ type issuedGrant struct {
 	scopes          []string
 	nonce           *string
 	authenticatedAt time.Time
+	fingerprint     database.Fingerprint
 	redeem          func(familyID string) (bool, error)
 	replayed        func() error
 }
@@ -72,6 +73,7 @@ func redeemGrant(ctx fiber.Ctx, application *database.Application, grant *issued
 		Scopes:          granted,
 		Duration:        application.SessionDuration.Duration(),
 		AuthenticatedAt: grant.authenticatedAt,
+		Fingerprint:     grant.fingerprint,
 	})
 
 	if errors.Is(err, session.ErrUserSuspended) {

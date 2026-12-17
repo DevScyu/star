@@ -19,9 +19,9 @@ func alertRouter(router fiber.Router) {
 	resolvePermission := middleware.RequirePermission(permission.PermissionAdminResolveAlerts)
 
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminAlertsRead), middleware.RequirePermission(permission.PermissionAdminReadAlerts), getSecurityAlerts)
-	router.Post("/:alert/resolve", middleware.RequireAuth, writeScope, resolvePermission, resolveSecurityAlert)
-	router.Post("/:alert/trust", middleware.RequireAuth, writeScope, resolvePermission, trustAlertRecord)
-	router.Post("/:alert/discard", middleware.RequireAuth, writeScope, resolvePermission, discardAlertRecord)
+	router.Post("/:alert/resolve", middleware.RequireAuth, writeScope, resolvePermission, middleware.RequireFingerprint, resolveSecurityAlert)
+	router.Post("/:alert/trust", middleware.RequireAuth, writeScope, resolvePermission, middleware.RequireFingerprint, trustAlertRecord)
+	router.Post("/:alert/discard", middleware.RequireAuth, writeScope, resolvePermission, middleware.RequireFingerprint, discardAlertRecord)
 }
 
 func getSecurityAlerts(ctx fiber.Ctx) error {

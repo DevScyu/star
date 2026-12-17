@@ -17,7 +17,7 @@ import (
 
 func revocationRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminTokensRead), middleware.RequirePermission(permission.PermissionAdminReadTokens), getTokenRevocations)
-	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminTokensWrite), middleware.RequirePermission(permission.PermissionAdminRevokeTokens), createTokenRevocation)
+	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminTokensWrite), middleware.RequirePermission(permission.PermissionAdminRevokeTokens), middleware.RequireFingerprint, createTokenRevocation)
 }
 
 func getTokenRevocations(ctx fiber.Ctx) error {

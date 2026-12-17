@@ -27,9 +27,9 @@ func brandingRouter(router fiber.Router) {
 	router.Post("/preview", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminSettingsRead), middleware.RequirePermission(permission.PermissionAdminReadSettings), createEmailPreview)
 	router.Get("/preview", renderEmailPreview)
 
-	router.Patch("/", middleware.RequireAuth, writeScope, writePermission, updateBranding)
-	router.Put("/logo", middleware.RequireAuth, writeScope, writePermission, uploadBrandingLogo)
-	router.Delete("/logo", middleware.RequireAuth, writeScope, writePermission, deleteBrandingLogo)
+	router.Patch("/", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, updateBranding)
+	router.Put("/logo", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, uploadBrandingLogo)
+	router.Delete("/logo", middleware.RequireAuth, writeScope, writePermission, middleware.RequireFingerprint, deleteBrandingLogo)
 }
 
 func currentBranding(star *state.StarServer, ctx fiber.Ctx) (*database.Branding, error) {

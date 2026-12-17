@@ -31,29 +31,30 @@ func appRouter(router fiber.Router) {
 	deleteApplications := middleware.RequireScope(openid.ScopeApplicationsDelete)
 
 	router.Get("/", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getApplications)
-	router.Post("/", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionCreateApplications), createApplication)
+	router.Post("/", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionCreateApplications), middleware.RequireFingerprint, createApplication)
 
 	router.Post(
 		"/authorization",
 		middleware.RequireAuth,
 		middleware.RequireScope(openid.ScopeUserAuthorizeApps),
 		middleware.RequirePermission(permission.PermissionCreateAuthorization),
+		middleware.RequireFingerprint,
 		createAppAuthorization,
 	)
 
 	router.Get("/:application", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getApplication)
-	router.Patch("/:application", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), updateApplication)
-	router.Delete("/:application", middleware.RequireAuth, deleteApplications, middleware.RequirePermission(permission.PermissionDeleteApplications), deleteApplication)
+	router.Patch("/:application", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, updateApplication)
+	router.Delete("/:application", middleware.RequireAuth, deleteApplications, middleware.RequirePermission(permission.PermissionDeleteApplications), middleware.RequireFingerprint, deleteApplication)
 
-	router.Put("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), uploadApplicationIcon)
-	router.Delete("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), deleteApplicationIcon)
+	router.Put("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, uploadApplicationIcon)
+	router.Delete("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, deleteApplicationIcon)
 
-	router.Post("/:application/rotate", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), rotateApplicationSecret)
+	router.Post("/:application/rotate", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, rotateApplicationSecret)
 
 	router.Get("/:application/scopes", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getApplicationScopes)
-	router.Post("/:application/scopes", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), createApplicationScope)
-	router.Patch("/:application/scopes/:scope", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), updateApplicationScope)
-	router.Delete("/:application/scopes/:scope", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), deleteApplicationScope)
+	router.Post("/:application/scopes", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, createApplicationScope)
+	router.Patch("/:application/scopes/:scope", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, updateApplicationScope)
+	router.Delete("/:application/scopes/:scope", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), middleware.RequireFingerprint, deleteApplicationScope)
 }
 
 func getApplications(ctx fiber.Ctx) error {
@@ -679,6 +680,7 @@ func createAppAuthorization(ctx fiber.Ctx) error {
 	}
 
 	authenticatedAt := sessionAuthenticatedAt(ctx, star, jwt.SessionID, user.ID)
+	fingerprint := database.FingerprintOf(request.GetFingerprint(ctx))
 
 	var request types.CreateApplicationAuthorizationRequest
 	if err := ctx.Bind().Body(&request); err != nil {
@@ -770,6 +772,7 @@ func createAppAuthorization(ctx fiber.Ctx) error {
 	}
 
 	authCode := database.AuthorizationCode{
+		Fingerprint:         fingerprint,
 		ID:                  database.CreateID(database.AuthCodeKey),
 		UserID:              subject.ID,
 		ImpersonatorID:      impersonatorID,

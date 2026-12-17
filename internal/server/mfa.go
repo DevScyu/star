@@ -22,17 +22,17 @@ import (
 
 func mfaRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFARead), getMfaFactors)
-	router.Delete("/totp", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionDeleteMFA), deleteTotp)
-	router.Post("/totp/enroll", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), enrollTotp)
-	router.Post("/totp/verify", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), verifyTotp)
+	router.Delete("/totp", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionDeleteMFA), middleware.RequireFingerprint, deleteTotp)
+	router.Post("/totp/enroll", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, enrollTotp)
+	router.Post("/totp/verify", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, verifyTotp)
 	router.Get("/backup", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFARead), getBackupCodes)
-	router.Post("/backup", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), regenerateBackupCodes)
+	router.Post("/backup", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, regenerateBackupCodes)
 	router.Get("/passkeys", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFARead), getPasskeys)
 	router.Get("/passkeys/signal", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFARead), getPasskeySignal)
-	router.Post("/passkeys/enroll", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), enrollPasskey)
-	router.Post("/passkeys/verify", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), verifyPasskey)
-	router.Patch("/passkeys/:passkey", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), renamePasskey)
-	router.Delete("/passkeys/:passkey", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionDeleteMFA), deletePasskey)
+	router.Post("/passkeys/enroll", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, enrollPasskey)
+	router.Post("/passkeys/verify", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, verifyPasskey)
+	router.Patch("/passkeys/:passkey", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionEnrollMFA), middleware.RequireFingerprint, renamePasskey)
+	router.Delete("/passkeys/:passkey", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserMFAWrite), middleware.RequirePermission(permission.PermissionDeleteMFA), middleware.RequireFingerprint, deletePasskey)
 }
 
 func getMfaFactors(ctx fiber.Ctx) error {

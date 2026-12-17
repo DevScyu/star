@@ -126,6 +126,7 @@ func CreateSession(
 		pq.StringArray(options.Scopes),
 		options.Duration,
 		authenticatedAt,
+		options.Fingerprint,
 	)
 
 	if err := server.Database.CreateSession(ctx, session); err != nil {
@@ -155,6 +156,7 @@ func buildSession(
 	scopes pq.StringArray,
 	duration time.Duration,
 	authenticatedAt time.Time,
+	fingerprint database.Fingerprint,
 ) *database.Session {
 	address := server.ClientIP(ctx)
 	userAgent := ctx.Get(fiber.HeaderUserAgent)
@@ -165,6 +167,7 @@ func buildSession(
 	}
 
 	return &database.Session{
+		Fingerprint:     fingerprint,
 		ID:              database.CreateID(database.SessionKey),
 		FamilyID:        familyID,
 		UserID:          userID,

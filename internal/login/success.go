@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/openid"
+	"github.com/tubblelive/star/internal/server/request"
 	"github.com/tubblelive/star/internal/session"
 	"github.com/tubblelive/star/internal/state"
 	"github.com/tubblelive/star/internal/token"
@@ -34,10 +35,11 @@ func CreateSuccessfulStage(
 		ctx,
 		star,
 		&session.Options{
-			User:     user,
-			Account:  account,
-			Duration: star.DefaultApp.Load().SessionDuration.Duration(),
-			Scopes:   scopes,
+			User:        user,
+			Account:     account,
+			Duration:    star.DefaultApp.Load().SessionDuration.Duration(),
+			Scopes:      scopes,
+			Fingerprint: database.FingerprintOf(request.GetFingerprint(ctx)),
 		},
 	)
 

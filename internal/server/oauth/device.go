@@ -225,6 +225,7 @@ func deviceCodeGrant(ctx fiber.Ctx, form url.Values, application *database.Appli
 		userID:          *authorization.UserID,
 		scopes:          authorization.Scopes,
 		authenticatedAt: *authorization.AuthenticatedAt,
+		fingerprint:     authorization.Fingerprint,
 		redeem: func(familyID string) (bool, error) {
 			return star.Database.RedeemDeviceAuthorization(ctx, authorization.ID, familyID)
 		},

@@ -24,15 +24,15 @@ func roleRouter(router fiber.Router) {
 	writeRoles := middleware.RequireScope(openid.ScopeAdminRolesWrite)
 
 	router.Get("/", middleware.RequireAuth, readRoles, middleware.RequirePermission(permission.PermissionAdminReadRoles), getRoles)
-	router.Post("/", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminCreateRoles), createRole)
+	router.Post("/", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminCreateRoles), middleware.RequireFingerprint, createRole)
 
 	router.Get("/permissions", middleware.RequireAuth, readRoles, middleware.RequirePermission(permission.PermissionAdminReadRoles), getAvailablePermissions)
 
-	router.Post("/order", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminWriteRoles), reorderRoles)
+	router.Post("/order", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminWriteRoles), middleware.RequireFingerprint, reorderRoles)
 
 	router.Get("/:role", middleware.RequireAuth, readRoles, middleware.RequirePermission(permission.PermissionAdminReadRoles), getRole)
-	router.Patch("/:role", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminWriteRoles), updateRole)
-	router.Delete("/:role", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminDeleteRoles), deleteRole)
+	router.Patch("/:role", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminWriteRoles), middleware.RequireFingerprint, updateRole)
+	router.Delete("/:role", middleware.RequireAuth, writeRoles, middleware.RequirePermission(permission.PermissionAdminDeleteRoles), middleware.RequireFingerprint, deleteRole)
 }
 
 func getAvailablePermissions(ctx fiber.Ctx) error {

@@ -25,7 +25,7 @@ func auditRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, read, readPermission, getAuditLogs)
 	router.Get("/actions", middleware.RequireAuth, read, readPermission, getAuditActions)
 	router.Get("/settings", middleware.RequireAuth, read, readPermission, getAuditSettings)
-	router.Patch("/settings", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminAuditWrite), middleware.RequirePermission(permission.PermissionAdminWriteAudit), updateAuditSettings)
+	router.Patch("/settings", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminAuditWrite), middleware.RequirePermission(permission.PermissionAdminWriteAudit), middleware.RequireFingerprint, updateAuditSettings)
 }
 
 func timeQuery(ctx fiber.Ctx, key string) (*time.Time, error) {

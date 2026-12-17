@@ -46,6 +46,7 @@
         application_access_changed: "Application access changed",
         connection_removed: "Social connection removed",
         manual: "Revoked by an admin",
+        fingerprint_changed: "Used from a different browser",
     };
 
     let revocations = $state<star.TokenRevocation[]>([]);
