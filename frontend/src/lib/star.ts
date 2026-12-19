@@ -835,6 +835,13 @@ export const invalidateUserSession = async (
     .catch(orError);
 };
 
+export const getUserSignInMethods = async (userId: string) => {
+  return api
+    .get(`api/user/${encodeURIComponent(userId)}/sign-in-methods`)
+    .json<SignInMethods>()
+    .catch(orError);
+};
+
 export const getUserEmails = async (userId: string) => {
   return api
     .get(`api/user/${encodeURIComponent(userId)}/emails`)
@@ -902,6 +909,7 @@ export const getAllUsers = async (
   query: string = "",
   type: UserType | "" = "",
   sort: UserSort = "role",
+  signIn: UserSignInFilter | "" = "",
 ) => {
   const searchParams = new URLSearchParams();
   searchParams.set("page", page.toString());
@@ -913,6 +921,10 @@ export const getAllUsers = async (
 
   if (type) {
     searchParams.set("type", type);
+  }
+
+  if (signIn) {
+    searchParams.set("sign_in", signIn);
   }
 
   return api
@@ -2199,6 +2211,26 @@ export interface CreateServiceUserRequest {
   username: string;
 }
 
+export interface LinkedProvider {
+  id: string;
+  name: string;
+  enabled: boolean;
+  linked_at: string;
+}
+
+export interface SignInMethods {
+  passkeys: Passkey[];
+  totp: boolean;
+  backup_codes: number;
+  password_allowed: boolean;
+}
+
+export type UserSignInFilter =
+  | "no_passkey"
+  | "no_2fa"
+  | "unavailable"
+  | "provider";
+
 export interface AdminUser {
   id: string;
   username: string;
@@ -2217,6 +2249,8 @@ export interface AdminUser {
   has_password: boolean;
   password_algorithm: PasswordAlgorithm | null;
   password_change_required: boolean;
+  two_factor: boolean;
+  providers: LinkedProvider[];
   manageable: boolean;
   created_at: string;
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/export"
 	"github.com/tubblelive/star/internal/login"
+	"github.com/tubblelive/star/internal/mfa"
 	"github.com/tubblelive/star/internal/openid"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/permission"
@@ -72,6 +73,7 @@ func userRouter(router fiber.Router) {
 	router.Get("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUser)
 	router.Patch("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), middleware.RequireFingerprint, adminUpdateUser)
 	router.Delete("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminDeleteUser)
+	router.Get("/:user/sign-in-methods", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetSignInMethods)
 	router.Get("/:user/sessions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUserSessions)
 	router.Delete("/:user/sessions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminInvalidateUserSessions)
 	router.Delete("/:user/sessions/:session", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), middleware.RequireFingerprint, adminInvalidateUserSession)
@@ -136,7 +138,36 @@ func populateUser(ctx fiber.Ctx, user *database.User) transformer.AdminUser {
 
 	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
 
-	return transformer.TransformAdminUser(user, email, transformed, attempts, account, suspension, invite, deletion, reach)
+	twoFactor, err := mfa.HasSecondFactor(ctx, star, user.ID)
+	if err != nil {
+		slog.Error("failed to get two-factor status", "user", user.ID, "err", err)
+	}
+
+	return transformer.TransformAdminUser(user, email, transformed, attempts, account, suspension, invite, deletion, twoFactor, linkedProviders(ctx, star, user.ID), reach)
+}
+
+func linkedProviders(ctx fiber.Ctx, star *state.StarServer, userID string) []transformer.LinkedProvider {
+	linked := []transformer.LinkedProvider{}
+
+	for _, account := range star.Database.GetAccountsByUserID(ctx, userID) {
+		if account.ProviderID == nil {
+			continue
+		}
+
+		provider := star.Database.GetProviderByID(ctx, *account.ProviderID)
+		if provider == nil {
+			continue
+		}
+
+		linked = append(linked, transformer.LinkedProvider{
+			ID:       provider.ID,
+			Name:     provider.Name,
+			Enabled:  provider.Enabled,
+			LinkedAt: account.CreatedAt,
+		})
+	}
+
+	return linked
 }
 
 func requireManagement(ctx fiber.Ctx, user *database.User) error {
@@ -688,13 +719,19 @@ func getAllUsers(ctx fiber.Ctx) error {
 	}
 
 	filter := database.UserFilter{
-		Query: ctx.Query("query"),
-		Type:  database.UserType(ctx.Query("type")),
-		Sort:  database.UserSort(ctx.Query("sort", string(database.UserSortRole))),
+		Query:  ctx.Query("query"),
+		Type:   database.UserType(ctx.Query("type")),
+		Sort:   database.UserSort(ctx.Query("sort", string(database.UserSortRole))),
+		SignIn: database.UserSignIn(ctx.Query("sign_in")),
+
+		AllowPasswords:           star.Settings.Load().AllowPasswords,
+		PasswordBypassPermission: permission.PermissionBypassNoPassword.Name,
 	}
 
 	if !filter.Sort.Valid() {
 		return fiber.NewError(400, "sort must be one of role, newest, or oldest")
+	} else if !filter.SignIn.Valid() {
+		return fiber.NewError(400, "sign_in must be one of no_passkey, no_2fa, unavailable, or provider")
 	}
 
 	users := star.Database.GetUsers(ctx, filter, page, limit)
@@ -716,6 +753,37 @@ func adminGetUser(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(populateUser(ctx, user))
+}
+
+func adminGetSignInMethods(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
+
+	user := star.Database.GetUserByID(ctx, ctx.Params("user"))
+	if user == nil {
+		return fiber.NewError(404, "User not found")
+	}
+
+	passkeys, err := star.Database.GetUserPasskeys(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+
+	totp, err := star.Database.IsTotpEnabled(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+
+	backupCodes, err := star.Database.CountBackupCodes(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+
+	return ctx.JSON(transformer.SignInMethods{
+		Passkeys:        transformer.TransformPasskeys(passkeys),
+		Totp:            totp,
+		BackupCodes:     backupCodes,
+		PasswordAllowed: login.PasswordsAllowed(ctx, star, user.ID),
+	})
 }
 
 func exportSelf(ctx fiber.Ctx) error {
